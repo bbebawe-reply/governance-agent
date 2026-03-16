@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Governance Agent Chat</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <style>
+
+        body{
+            background:linear-gradient(135deg,#667eea,#764ba2);
+            height:100vh;
+        }
+
+        .chat-card{
+            height:92vh;
+            display:flex;
+            flex-direction:column;
+            background:rgba(255,255,255,0.95);
+            border-radius:18px;
+            box-shadow:0 10px 40px rgba(0,0,0,0.2);
+        }
+
+        .chat-history{
+            flex:1;
+            overflow:auto;
+            padding:25px;
+        }
+
+        .chat-input{
+            border-top:1px solid #eee;
+            padding:15px;
+        }
+
+        .msg{
+            display:flex;
+            margin-bottom:18px;
+        }
+
+        .msg-user{
+            justify-content:flex-end;
+        }
+
+        .msg-agent{
+            justify-content:flex-start;
+        }
+
+        .bubble{
+            padding:14px 18px;
+            border-radius:16px;
+            max-width:70%;
+            box-shadow:0 4px 12px rgba(0,0,0,0.1);
+            white-space:pre-wrap;
+            word-break:break-word;
+        }
+
+        .bubble-user{
+            background:#4f46e5;
+            color:white;
+        }
+
+        .bubble-agent{
+            background:#f1f3f5;
+        }
+
+        pre{
+            background:#1e1b4b;
+            color:#e5e7eb;
+            padding:12px;
+            border-radius:8px;
+            overflow:auto;
+            font-size:13px;
+        }
+
+        .agent-label{
+            font-size:11px;
+            font-weight:600;
+            color:#06b6d4;
+            margin-bottom:6px;
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-9">
+
+            <div class="chat-card">
+
+                <!-- header -->
+                <div class="p-3 border-bottom">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <label>User Id</label>
+                            <input id="userId" class="form-control" value="TEST-USER-1">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- history -->
+                <div id="chatHistory" class="chat-history"></div>
+
+                <!-- input -->
+                <div class="chat-input">
+                    <div class="input-group">
+                        <textarea id="queryInput" class="form-control" rows="2"></textarea>
+                        <button class="btn btn-primary" onclick="submitChat()">Send</button>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script>
+
+    /* ================= SCROLL ================= */
+
+    function scrollBottom(){
+        const div = document.getElementById("chatHistory");
+        div.scrollTop = div.scrollHeight;
+    }
+
+    /* ================= SAFE RENDER ================= */
+
+    function renderContent(text){
+
+        if(!text) return "";
+
+        const trimmed = text.trim();
+
+        /* JSON */
+        try{
+            if(
+                (trimmed.startsWith("{") && trimmed.endsWith("}")) ||
+                (trimmed.startsWith("[") && trimmed.endsWith("]"))
+            ){
+                const obj = JSON.parse(trimmed);
+                return "<pre>"+escapeHtml(JSON.stringify(obj,null,2))+"</pre>";
+            }
+        }catch(e){}
+
+        /* XML */
+        if(trimmed.startsWith("<") && trimmed.endsWith(">")){
+            return "<pre>"+escapeHtml(formatXml(trimmed))+"</pre>";
+        }
+
+        /* default text */
+        return escapeHtml(text);
+    }
+
+    /* ================= ESCAPE ================= */
+
+    function escapeHtml(str){
+        return str
+            .replace(/&/g,"&amp;")
+            .replace(/</g,"&lt;")
+            .replace(/>/g,"&gt;");
+    }
+
+    /* ================= XML FORMAT ================= */
+
+    function formatXml(xml){
+        let formatted = "";
+        let reg = /(>)(<)(\/*)/g;
+        xml = xml.replace(reg,"$1\r\n$2$3");
+        let pad = 0;
+
+        xml.split("\r\n").forEach(node=>{
+            let indent = 0;
+            if(node.match(/.+<\/\w[^>]*>$/)){
+                indent = 0;
+            }else if(node.match(/^<\/\w/)){
+                if(pad!==0) pad -=1;
+            }else if(node.match(/^<\w[^>]*[^\/]>.*$/)){
+                indent = 1;
+            }else{
+                indent = 0;
+            }
+
+            formatted += "  ".repeat(pad) + node + "\r\n";
+            pad += indent;
+        });
+
+        return formatted;
+    }
+
+    /* ================= MESSAGES ================= */
+
+    function addUserMessage(text){
+
+        const html = `
+            <div class="msg msg-user">
+                <div class="bubble bubble-user">${escapeHtml(text)}</div>
+            </div>
+        `;
+
+        document.getElementById("chatHistory")
+            .insertAdjacentHTML("beforeend", html);
+
+        scrollBottom();
+    }
+
+    function addAgentMessage(text){
+
+        const html = `
+            <div class="msg msg-agent">
+                <div class="bubble bubble-agent">
+                    <div class="agent-label">Agent</div>
+                    ${renderContent(text)}
+                </div>
+            </div>
+        `;
+
+        document.getElementById("chatHistory")
+            .insertAdjacentHTML("beforeend", html);
+
+        scrollBottom();
+    }
+
+    /* ================= THINKING ================= */
+
+    function showThinking(){
+
+        const html = `
+            <div class="msg msg-agent" id="thinking">
+                <div class="bubble bubble-agent">Thinking...</div>
+            </div>
+        `;
+
+        document.getElementById("chatHistory")
+            .insertAdjacentHTML("beforeend", html);
+
+        scrollBottom();
+    }
+
+    function hideThinking(){
+        const el = document.getElementById("thinking");
+        if(el) el.remove();
+    }
+
+    /* ================= SUBMIT ================= */
+
+    async function submitChat(){
+
+        const userId = document.getElementById("userId").value;
+        const query = document.getElementById("queryInput").value;
+
+        if(!query) return;
+
+        addUserMessage(query);
+        document.getElementById("queryInput").value="";
+
+        showThinking();
+
+        try{
+
+            const response = await fetch(
+                `/agent/governance/chat?userId=${encodeURIComponent(userId)}`,
+                {
+                    method:"POST",
+                    headers:{
+                        "Content-Type":"text/plain"
+                    },
+                    body: query
+                }
+            );
+
+            hideThinking();
+
+            if(!response.ok){
+                const err = await response.text();
+                addAgentMessage("Error: "+err);
+                return;
+            }
+
+            const text = await response.text();
+            addAgentMessage(text);
+
+        }catch(e){
+            hideThinking();
+            addAgentMessage("Network error");
+        }
+    }
+
+    /* ENTER SEND */
+
+    document.getElementById("queryInput")
+    .addEventListener("keydown", function(e){
+        if(e.key==="Enter" && !e.shiftKey){
+            e.preventDefault();
+            submitChat();
+        }
+    });
+
+</script>
+
+</body>
+</html>

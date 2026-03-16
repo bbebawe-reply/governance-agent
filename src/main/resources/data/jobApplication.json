@@ -1,0 +1,20 @@
+[
+  {
+    "ruleId": "RULE-001",
+    "formType": "JobApplication",
+    "severity": "HIGH",
+    "description": "Applicant must provide 2 previous employers"
+  },
+  {
+    "ruleId": "RULE-002",
+    "formType": "JobApplication",
+    "severity": "HIGH",
+    "description": "Applicant must have the right to work in the uk"
+  },
+  {
+    "ruleId": "RULE-003",
+    "formType": "JobApplication",
+    "severity": "HIGH",
+    "description": "Applicant must have current uk address"
+  }
+]

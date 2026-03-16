@@ -1,4 +1,4 @@
-package reply.glue.governance_agent;
+package reply.glue.governance.agent;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;

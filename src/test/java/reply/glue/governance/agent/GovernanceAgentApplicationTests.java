@@ -1,4 +1,4 @@
-package reply.glue.governance_agent;
+package reply.glue.governance.agent;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;

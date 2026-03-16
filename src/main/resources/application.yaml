@@ -1,3 +1,35 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /agent/governance
 spring:
   application:
     name: governance-agent
+  config:
+    import: optional:secrets-dev.yaml
+  ai:
+    chat:
+      client:
+        enabled: false
+    bedrock:
+      aws:
+        region: eu-west-2
+        access-key: ''
+        secret-key: ''
+      converse:
+        chat:
+          options:
+            max-tokens: 10000
+      reasoning-model: anthropic.claude-3-7-sonnet-20250219-v1:0
+    vectorstore:
+      opensearch:
+        uris: http://localhost:9200
+        index-name: governance-agent
+        initialize-schema: true
+        use-approximate-knn: true
+        dimensions: 1024
+        aws:
+          enabled: false
+logging:
+  level:
+    org.springframework.ai: TRACE
